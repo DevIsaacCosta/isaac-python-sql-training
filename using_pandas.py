@@ -1,56 +1,87 @@
 import pandas as pd
 
 
-def read_big_table():
-    return pd.read_parquet('resources/big.parquet')
-
-big_table = read_big_table()
-
-def get_table_info():
-    print(big_table.info())
-
-def print_table_sample():
-    print(big_table.head())
-    print(big_table.tail())
-
-def save_parquet_with_pandas():
-    big_table.to_parquet('resources/big_pandas.parquet')
+def read_big_table() -> pd.DataFrame:
+    return pd.read_parquet("resources/big.parquet")
 
 
-big_table_pandas = pd.read_parquet('resources/big_pandas.parquet')
+def print_table_info(df: pd.DataFrame):
+    print(df.info())
 
-def create_sales_table():
-    return big_table_pandas[['Date', 'Value', 'ProductId', 'StoreId']]
 
-def create_products_table():
-    return big_table_pandas[['ProductId', 'ProductName', 'Category', 'Subcategory']].drop_duplicates()
+def print_table_sample(df: pd.DataFrame):
+    print(df.head())
+    print(df.tail())
+    # return df[["Date", "Value", "ProductId", "StoreId"]]
 
-def create_stores_table():
-    return big_table_pandas[['StoreId', 'StoreName', 'State', 'Street', 'Country']].drop_duplicates()
 
-def create_new_tables_parquet_with_pandas():
-    create_sales_table().to_parquet('resources/fact_sales_pandas.parquet')
-    create_products_table().to_parquet('resources/dim_products_pandas.parquet')
-    create_stores_table().to_parquet('resources/dim_stores_pandas.parquet')
+def get_sales_table(df: pd.DataFrame) -> pd.DataFrame:
+    return df[["Date", "Value", "ProductId", "StoreId"]].copy()
 
-#print(pd.read_parquet('resources/fact_sales_pandas.parquet'))
 
-#print(pd.read_parquet('resources/dim_products_pandas.parquet'))
+def get_products_table(df: pd.DataFrame) -> pd.DataFrame:
+    return (
+        df[["ProductId", "ProductName", "Category", "Subcategory"]]
+        .drop_duplicates()
+        .copy()
+    )
 
-#print(pd.read_parquet('resources/dim_stores_pandas.parquet'))
 
-def extract_sales_by_store():
+def get_stores_table(df: pd.DataFrame) -> pd.DataFrame:
+    return (
+        df[["StoreId", "StoreName", "State", "Street", "Country"]]
+        .drop_duplicates()
+        .copy()
+    )
+
+
+def create_new_tables_parquet_with_pandas(source: pd.DataFrame):
+    get_sales_table(source).to_parquet("resources/fact_sales_pandas.parquet")
+    get_products_table(source).to_parquet("resources/dim_products_pandas.parquet")
+    get_stores_table(source).to_parquet("resources/dim_stores_pandas.parquet")
+
+
+def get_sales_by_store(df: pd.DataFrame) -> pd.DataFrame:
     # return big_table_pandas.groupby(['StoreId', 'StoreName'])['Value'].sum()
-    return big_table_pandas.groupby(['StoreId', 'StoreName']).aggregate({'Value' :'sum'}).rename(columns={'Value' : 'TotalSales'})
+    return (
+        df.groupby(["StoreId", "StoreName"])
+        .aggregate({"Value": "sum"})
+        .rename(columns={"Value": "TotalSales"})
+    )
 
-# print(extract_sales_by_store())
 
-def extract_sales_by_product():
-    return big_table_pandas[['ProductId', 'ProductName', 'Category', 'Subcategory', 'Value']].groupby(['ProductId','ProductName', 'Category', 'Subcategory']).aggregate({'Value' :'sum'})
+def get_sales_by_product(df: pd.DataFrame) -> pd.DataFrame:
+    return (
+        df[["ProductId", "ProductName", "Category", "Subcategory", "Value"]]
+        .groupby(["ProductId", "ProductName", "Category", "Subcategory"])
+        .aggregate({"Value": "sum"})
+    )
 
-# print(extract_sales_by_product())
 
-def extract_share_by_store():
-    return big_table_pandas[['StoreId', 'StoreName', 'Value']].groupby(['StoreId', 'StoreName']).aggregate({'Value' :'sum'}).assign(TotalSales = lambda x : x['Value'].sum(), StoreShare = lambda y : y['Value'] / y['TotalSales'] * 100)
+def get_share_by_store(df: pd.DataFrame) -> pd.DataFrame:
+    return (
+        df[["StoreId", "StoreName", "Value"]]
+        .groupby(["StoreId", "StoreName"])
+        .aggregate({"Value": "sum"})
+        .assign(
+            TotalSales=lambda x: x["Value"].sum(),
+            StoreShare=lambda y: y["Value"] / y["TotalSales"] * 100,
+        )
+    )
 
-# print(extract_share_by_store())
+
+if __name__ == "__main__":
+    big = read_big_table()
+
+    print_table_info(big)
+    print_table_sample(big)
+
+    create_new_tables_parquet_with_pandas(big)
+
+    print(pd.read_parquet("resources/fact_sales_pandas.parquet"))
+    print(pd.read_parquet("resources/dim_products_pandas.parquet"))
+    print(pd.read_parquet("resources/dim_stores_pandas.parquet"))
+
+    print(get_sales_by_product(big))
+    print(get_sales_by_store(big))
+    print(get_share_by_store(big))
